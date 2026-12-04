@@ -1,0 +1,75 @@
+{
+  "description": "Municipal surgical activity and telesurgery station capacity scenarios in Brazil",
+  "admission_period": {
+    "start": "2026-01-01",
+    "end": "2026-06-30"
+  },
+  "total_recorded_cases": 1734,
+  "scenarios": {
+    "broad": {
+      "candidate_municipalities": 3148,
+      "candidates_with_surgery": 158,
+      "candidates_without_surgery": 2990,
+      "non_candidates_with_surgery": 0,
+      "performing_municipalities_covered_pct": 100.0
+    },
+    "standard": {
+      "candidate_municipalities": 670,
+      "candidates_with_surgery": 155,
+      "candidates_without_surgery": 515,
+      "non_candidates_with_surgery": 3,
+      "performing_municipalities_covered_pct": 98.1
+    },
+    "restricted": {
+      "candidate_municipalities": 299,
+      "candidates_with_surgery": 115,
+      "candidates_without_surgery": 184,
+      "non_candidates_with_surgery": 43,
+      "performing_municipalities_covered_pct": 72.8
+    }
+  },
+  "municipal_treatment_volume": {
+    "municipalities": 158,
+    "mean": 10.974683544303797,
+    "sample_standard_deviation": 19.65658975000127,
+    "minimum": 1,
+    "median": 5.0,
+    "maximum": 164,
+    "percentiles": {
+      "10": 1.0,
+      "25": 2.0,
+      "50": 5.0,
+      "75": 12.0,
+      "90": 22.0,
+      "95": 33.3
+    }
+  },
+  "station_capacity": {
+    "prostatectomy_share_at_shared_station": 0.49615384615384617,
+    "estimates": [
+      {
+        "utilization_assumption": "Low",
+        "prostatectomies_per_six_months_shared": 37,
+        "prostatectomies_per_six_months_dedicated": 75,
+        "municipalities_above_shared_capacity": 7
+      },
+      {
+        "utilization_assumption": "Reference",
+        "prostatectomies_per_six_months_shared": 64,
+        "prostatectomies_per_six_months_dedicated": 130,
+        "municipalities_above_shared_capacity": 4
+      },
+      {
+        "utilization_assumption": "High",
+        "prostatectomies_per_six_months_shared": 93,
+        "prostatectomies_per_six_months_dedicated": 187,
+        "municipalities_above_shared_capacity": 2
+      }
+    ]
+  },
+  "maps": {
+    "broad": "docs/candidate_overlap_broad_brazil_2026_first_half.pdf",
+    "standard": "docs/candidate_overlap_standard_brazil_2026_first_half.pdf",
+    "restricted": "docs/candidate_overlap_restricted_brazil_2026_first_half.pdf"
+  }
+}

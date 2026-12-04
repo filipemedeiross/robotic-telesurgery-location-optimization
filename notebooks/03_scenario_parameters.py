@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.25.2"
+__generated_with = "0.26.1"
 app = marimo.App(width="full")
 
 
@@ -9,7 +9,6 @@ def _(mo):
     mo.md(r"""
     # WHERE ARE PROSTATECTOMIES PERFORMED?
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -21,12 +20,12 @@ def _(mo):
 
     > **Obs**.: A candidate hospital and the hospital that performed the surgery may be different facilities in the same municipality.
     """)
-    return
 
 
 @app.cell
 def _():
     import sys
+    import json
 
     from pathlib import Path
 
@@ -47,6 +46,7 @@ def _():
     data = root / "data"
     return (
         data,
+        json,
         load_geographic_meshes,
         mo,
         pd,
@@ -57,9 +57,12 @@ def _():
 
 @app.cell
 def _(data, pd, read_candidate_municipalities_csv):
-    _cnes = read_candidate_municipalities_csv(
-        data / "cnes_telesurgery_candidate_municipalities_brazil_202606.csv"
-    )
+    source_paths = {
+        "candidates"         : data / "cnes_telesurgery_candidate_municipalities_brazil_202606.csv",
+        "municipal_activity" : data / "municipal_data_2026_first_half.csv"                         ,
+    }
+
+    _cnes = read_candidate_municipalities_csv(source_paths["candidates"])
 
     scenarios = {
         "broad"      : "Broad"     ,
@@ -79,7 +82,7 @@ def _(data, pd, read_candidate_municipalities_csv):
     ).reset_index(["municipality", "state"])
 
     _activity = pd.read_csv(
-        data / "municipal_data_2026_first_half.csv",
+        source_paths["municipal_activity"],
 
         dtype={"municipality_code": "string"},
     ).set_index("municipality_code")
@@ -126,53 +129,59 @@ def _(cities, performs, scenarios):
 
 
 @app.cell
-def _(cities, mo, pd, performs, scenario_groups, scenarios, total_cases):
-    _overlap = []
-    _volumes = []
+def _(cities, mo, pd, performs, scenario_groups, scenarios):
+    scenario_results = {}
 
-    _providers = performs.sum()
-
-    for _key, _label in scenarios.items():
+    _providers = int(performs.sum())
+    for _key in scenarios:
         _inside = cities.loc[cities[_key].gt(0)]
 
         _counts = {
-            label : mask.sum()
+            label : int(mask.sum())
             for label, mask in scenario_groups[_key].items()
         }
 
         _performed = int(_inside.observed_supply.sum())
         _resident  = int(_inside.demand         .sum())
 
-        _overlap.append({
-            "Scenario"                 :     _label  ,
-            "Candidate municipalities" : len(_inside),
+        scenario_results[_key] = {
+            "candidate_municipalities" : len(_inside),
 
-            **_counts,
+            "candidates_with_surgery"     : _counts["Candidates with surgery"    ],
+            "candidates_without_surgery"  : _counts["Candidates without surgery" ],
+            "non_candidates_with_surgery" : _counts["Non-candidates with surgery"],
 
-            "Coverage of performing municipalities (%)" : round(
-                100 * _counts["Candidates with surgery"] / _providers, 1
-            ),
-        })
+            "performing_municipalities_covered_pct" : round(100 * _counts["Candidates with surgery"] / _providers , 1),
+        }
 
-        _volumes.append({
-            "Scenario" : _label,
+    _columns = {
+        "candidate_municipalities"              : "Candidate municipalities"   ,
+        "candidates_with_surgery"               : "Candidates with surgery"    ,
+        "candidates_without_surgery"            : "Candidates without surgery" ,
+        "non_candidates_with_surgery"           : "Non-candidates with surgery",
+        "performing_municipalities_covered_pct" : "Coverage of performing municipalities (%)",
+    }
 
-            "Cases treated in candidate municipalities"         : _performed              ,
-            "Cases treated elsewhere"                           : total_cases - _performed,
-            "Cases among residents of candidate municipalities" : _resident               ,
+    _overlap = (
+        pd.DataFrame.from_dict(
+            scenario_results,
 
-            "Share by place of treatment (%)" : round(100 * _performed / total_cases, 1),
-            "Share by place of residence (%)" : round(100 * _resident  / total_cases, 1),
-        })
+            orient="index",
+        )[list(_columns)]
+
+        .rename     (index=scenarios, columns=_columns)
+        .rename_axis("Scenario")
+        .reset_index()
+    )
 
     mo.vstack([
         mo.md(
             f"## CANDIDATE COVERAGE OF THE {_providers} MUNICIPALITIES PERFORMING SURGERY"
         ),
 
-        mo.ui.table(pd.DataFrame(_overlap), selection=None),
+        mo.ui.table(_overlap, selection=None),
     ])
-    return
+    return (scenario_results,)
 
 
 @app.cell(hide_code=True)
@@ -180,12 +189,12 @@ def _(mo):
     mo.md("""
     ## CANDIDATE STATUS AND RECORDED SURGERY BY MUNICIPALITY
     """)
-    return
 
 
 @app.cell
-def _(data, load_geographic_meshes, plt, scenario_groups):
-    from src.visualization import STYLE as _map_style
+def _(data, load_geographic_meshes, plt, scenario_groups, scenarios):
+    from src.visualization import STYLE       as _map_style
+    from src.utils         import staged_path as _staged_path
 
 
     _boundaries, _states, _ = load_geographic_meshes(data.parent)
@@ -195,7 +204,7 @@ def _(data, load_geographic_meshes, plt, scenario_groups):
 
     _margin = 0.025 * max(_xmax - _xmin, _ymax - _ymin)
 
-    def plot_scenario_groups(scenario_key):
+    def _plot_and_save_scenario(scenario_key, path):
         groups = scenario_groups[scenario_key]
 
         colors = (
@@ -216,7 +225,13 @@ def _(data, load_geographic_meshes, plt, scenario_groups):
                 layout="constrained",
             )
 
-            for axis, (title, mask), color in zip(axes, groups.items(), colors, strict=True):
+            title = (
+                f"{scenarios[scenario_key]} scenario · January–June 2026"
+            )
+
+            figure.suptitle(title, fontsize=14, fontweight="bold")
+
+            for axis, (group_label, mask), color in zip(axes, groups.items(), colors, strict=True):
                 points = _centroids.loc[mask.index[mask]]
 
                 _states.plot(
@@ -258,7 +273,7 @@ def _(data, load_geographic_meshes, plt, scenario_groups):
                     )
 
                 axis.set(
-                    title =f"{title}\n{len(points):,} municipalities",
+                    title =f"{group_label}\n{len(points):,} municipalities",
                     aspect="equal",
 
                     xlim=(_xmin - _margin, _xmax + _margin),
@@ -267,9 +282,38 @@ def _(data, load_geographic_meshes, plt, scenario_groups):
 
                 axis.set_axis_off()
 
+            with _staged_path(path) as staged:
+                figure.savefig(
+                    staged,
+
+                    format     ="pdf"  ,
+                    bbox_inches="tight",
+
+                    metadata={
+                        "Title"        : title,
+                        "CreationDate" : None ,
+                        "ModDate"      : None ,
+                    },
+                )
+
+                staged.replace(path)
+
+            plt.close(figure)
+
         return figure
 
-    return (plot_scenario_groups,)
+    scenario_map_paths = {
+        key : (
+            data.parent / "docs" / f"candidate_overlap_{key}_brazil_2026_first_half.pdf"
+        )
+        for key in scenarios
+    }
+
+    scenario_figures = {
+        key : _plot_and_save_scenario(key, path)
+        for key, path in scenario_map_paths.items()
+    }
+    return scenario_figures, scenario_map_paths
 
 
 @app.cell(hide_code=True)
@@ -277,13 +321,11 @@ def _(mo):
     mo.md(r"""
     ### BROAD SCENARIO
     """)
-    return
 
 
 @app.cell(hide_code=True)
-def _(plot_scenario_groups):
-    plot_scenario_groups("broad")
-    return
+def _(scenario_figures):
+    scenario_figures["broad"]
 
 
 @app.cell(hide_code=True)
@@ -291,13 +333,11 @@ def _(mo):
     mo.md(r"""
     ### STANDARD SCENARIO
     """)
-    return
 
 
 @app.cell(hide_code=True)
-def _(plot_scenario_groups):
-    plot_scenario_groups("standard")
-    return
+def _(scenario_figures):
+    scenario_figures["standard"]
 
 
 @app.cell(hide_code=True)
@@ -305,13 +345,11 @@ def _(mo):
     mo.md(r"""
     ### RESTRICTED SCENARIO
     """)
-    return
 
 
 @app.cell(hide_code=True)
-def _(plot_scenario_groups):
-    plot_scenario_groups("restricted")
-    return
+def _(scenario_figures):
+    scenario_figures["restricted"]
 
 
 @app.cell(hide_code=True)
@@ -319,13 +357,28 @@ def _(mo):
     mo.md(r"""
     ## DISTRIBUTION OF SURGICAL VOLUME BY MUNICIPALITY OF TREATMENT
     """)
-    return
 
 
 @app.cell
 def _(cities, mo, performs):
     _cases      =  cities.loc     [performs, "observed_supply"]
     _statistics = _cases .describe(percentiles=[0.10, 0.25, 0.50, 0.75, 0.90, 0.95])
+
+    municipal_volume_statistics = {
+        "municipalities" : len(_cases),
+
+        "mean"                      : float(_statistics["mean"]),
+        "sample_standard_deviation" : float(_statistics["std" ]),
+        "minimum"                   : int  (_statistics["min" ]),
+        "median"                    : float(_statistics["50%" ]),
+        "maximum"                   : int  (_statistics["max" ]),
+
+        "percentiles" : {
+            label.removesuffix("%") : round(value, 2)
+            for label, value in _statistics.items()
+            if  label.endswith("%")
+        },
+    }
 
     _table = (
         _statistics.drop("count")
@@ -356,7 +409,7 @@ def _(cities, mo, performs):
 
         mo.ui.table(_table, selection=None),
     ])
-    return
+    return (municipal_volume_statistics,)
 
 
 @app.cell(hide_code=True)
@@ -364,7 +417,6 @@ def _(mo):
     mo.md(r"""
     ## STATION CAPACITY OVER SIX MONTHS
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -374,33 +426,108 @@ def _(mo):
 
     For planning purposes, we use robotic surgery volumes to estimate telesurgery capacity. Each station represents one robot at the patient's hospital, handling one case at a time. Assuming equal throughput in both halves of the year, we multiply annual volume by the share of prostatectomies, divide by two and round down. The dedicated station estimate assumes the same annual throughput when all slots go to prostatectomy.
     """)
-    return
 
 
 @app.cell
 def _(cities, mo, pd):
-    _prostatectomy_share = 129 / 260
+    prostatectomy_share = 129 / 260
 
-    _rows = []
+    station_capacity = []
     for _level, _annual in [
         ("Low"      , 150),
         ("Reference", 260),
         ("High"     , 375),
     ]:
-        _shared = int(_annual * _prostatectomy_share / 2)
+        _shared = int(_annual * prostatectomy_share / 2)
 
-        _rows.append({
-            "Utilization assumption"                    : _level ,
-            "Prostatectomies in six months (shared)"    : _shared,
-            "Prostatectomies in six months (dedicated)" : _annual // 2,
+        station_capacity.append({
+            "utilization_assumption"                   : _level ,
+            "prostatectomies_per_six_months_shared"    : _shared,
+            "prostatectomies_per_six_months_dedicated" : _annual // 2,
 
-            "Municipalities above shared capacity" : cities.observed_supply.gt(_shared).sum(),
+            "municipalities_above_shared_capacity" : int(cities.observed_supply.gt(_shared).sum()),
         })
 
+    _columns = {
+        "utilization_assumption"                   : "Utilization assumption",
+        "prostatectomies_per_six_months_shared"    : "Prostatectomies in six months (shared)"   ,
+        "prostatectomies_per_six_months_dedicated" : "Prostatectomies in six months (dedicated)",
+        "municipalities_above_shared_capacity"     : "Municipalities above shared capacity"     ,
+    }
+
+    _table = pd.DataFrame(station_capacity)[list(_columns)].rename(columns=_columns)
+
     mo.vstack([
-        mo.ui.table(pd.DataFrame(_rows), selection=None),
+        mo.ui.table(_table, selection=None),
     ])
-    return
+    return prostatectomy_share, station_capacity
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## SAVE ARTIFACTS
+    """)
+
+
+@app.cell
+def _(
+    data,
+    json,
+    municipal_volume_statistics,
+    prostatectomy_share,
+    scenario_map_paths,
+    scenario_results,
+    station_capacity,
+    total_cases,
+):
+    from src.utils import staged_path as _staged_path
+
+
+    _root = data.parent
+
+    _metadata = {
+        "description" : "Municipal surgical activity and telesurgery station capacity scenarios in Brazil",
+
+        "admission_period" : {
+            "start" : "2026-01-01",
+            "end"   : "2026-06-30",
+        },
+
+        "total_recorded_cases" : total_cases     ,
+        "scenarios"            : scenario_results,
+
+        "municipal_treatment_volume" : {
+            **municipal_volume_statistics,
+        },
+
+        "station_capacity" : {
+            "prostatectomy_share_at_shared_station" : prostatectomy_share,
+            "estimates"                             : station_capacity   ,
+        },
+
+        "maps" : {
+            scenario : path.relative_to(_root).as_posix()
+            for scenario, path in scenario_map_paths.items()
+        },
+    }
+
+    _path = _root / "metadata" / "scenario_parameters.json"
+
+    with _staged_path(_path) as _temporary:
+        _temporary.write_text(
+            json.dumps(
+                _metadata,
+
+                indent      =2,
+                ensure_ascii=False,
+                allow_nan   =False,
+            ) + "\n",
+
+            encoding="utf-8",
+        )
+
+        _temporary.replace(_path)
 
 
 if __name__ == "__main__":

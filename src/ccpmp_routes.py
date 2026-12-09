@@ -179,8 +179,11 @@ def extend_routes(observed, origins, destinations, root, source_path=None):
                 _check_source(Path(source_path))
 
             with duckdb.connect() as connection:
-                additional = connection.read_parquet(
-                    str(cache)).df().set_index(KEYS, verify_integrity=True
+                additional = (
+                    connection
+                    .read_parquet(str(cache))
+                    .df          ()
+                    .set_index   (KEYS, verify_integrity=True)
                 )
 
             if len(additional) != len(missing) or not additional.index.isin(missing).all():

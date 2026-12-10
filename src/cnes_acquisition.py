@@ -63,19 +63,17 @@ def validate_source_frame(frame: pd.DataFrame, group: str, state: str) -> None:
         raise ValueError(f"{group}/{state}: empty source or missing columns: {sorted(missing)}")
 
     found = set(frame["COMPETEN"].astype("string").str.strip())
+
     if found != {COMPETENCE}:
         raise ValueError(f"{group}/{state}: expected source COMPETEN=202606, found {found}")
 
     if group == "ST":
         states = (
             frame["CODUFMUN"]
-            .astype("string")
-            .str
-            .strip ()
-            .str
-            .zfill (6)
-            .str[:2]
-            .map   (STATE_PREFIXES)
+                    .astype("string"      )
+            .str    .strip ( )
+            .str    .zfill (6)
+            .str[:2].map   (STATE_PREFIXES)
         )
 
         if not states.eq(state).all():
@@ -133,7 +131,14 @@ def validate_source_proof(sources: list[dict]) -> None:
         if row.get("validated_competence") != COMPETENCE or row.get("rows", 0) <= 0:
             raise ValueError(f"Cached source lacks competence/row-count proof: {row['file']}")
 
-        if not isinstance(digest, str) or len(digest) != 64 or any(character not in "0123456789abcdef" for character in digest):
+        if (
+            not isinstance(digest, str)       or
+                len       (digest     ) != 64 or
+                any       (
+                    character not in "0123456789abcdef"
+                    for character in digest
+                )
+        ):
             raise ValueError(f"Cached source lacks SHA256: {row['file']}")
 
 
@@ -280,9 +285,9 @@ def acquire_groups(root: Path, timeout: float = 90) -> tuple[dict[str, pd.DataFr
                         if attempt == 1:
                             raise RuntimeError(f"Failed to retrieve {source['url']}: {error}") from error
 
-                digest = sha256(path)
+                digest = sha256  (path)
             else:
-                frame = read_dbc(path, source["group"], source["state"])
+                frame  = read_dbc(path, source["group"], source["state"])
 
             source.update(
                 sha256              =digest       ,
@@ -331,7 +336,9 @@ def load_municipalities(root: Path, timeout: float = 90) -> tuple[pd.DataFrame, 
             ) as response:
                 raw = response.read()
         except OSError as error:
-            raise RuntimeError(f"Cannot retrieve IBGE municipality reference: {MUNICIPALITIES_URL}: {error}") from error
+            raise RuntimeError(
+                f"Cannot retrieve IBGE municipality reference: {MUNICIPALITIES_URL}: {error}"
+            ) from error
 
     payload = json.loads(raw.decode("utf-8-sig"))
 
@@ -340,8 +347,8 @@ def load_municipalities(root: Path, timeout: float = 90) -> tuple[pd.DataFrame, 
 
     frame = pd.DataFrame(
         {
-            "ibge_municipality_code" : [str(row["id"]) for row in payload],
-            "municipality"           : [row["nome"]    for row in payload],
+            "ibge_municipality_code" : [str(row["id"  ]) for row in payload],
+            "municipality"           : [    row["nome"]  for row in payload],
         },
 
         dtype="string",

@@ -20,7 +20,7 @@ def _(mo):
 
     Municipalities with positive demand are origins. Municipalities with positive observed production are existing providers. Their observed semester production serves as the reference scenario's capacity proxy.
 
-    An eligible municipality with an existing service appears as both a provider and a candidate. The model allows up to one new station per candidate municipality and assumes the station adds capacity. Optimization can reassign observed flows. Each experiment supplies the number of new stations \(p\) and their semester capacity \(Q\).
+    In the model, an eligible municipality with an existing service is both a provider and a candidate. The model allows up to one new station per candidate municipality and assumes the station adds capacity. Optimization can reassign observed flows. Each experiment supplies the number of new stations \(p\) and their semester capacity \(Q\).
     """)
 
 
@@ -131,12 +131,6 @@ def _(result, root, scenarios):
 
     _margin = 0.025 * max(_xmax - _xmin, _ymax - _ymin)
 
-    _columns = (
-        ("Demand"            , "origins"   , "#0072B2"),
-        ("Existing providers", "existing"  , "#D55E00"),
-        ("Candidates"        , "candidates", "#087f5b"),
-    )
-
     with _plt.rc_context(_map_style):
         instance_maps, _axes = _plt.subplots(
             2,
@@ -150,10 +144,23 @@ def _(result, root, scenarios):
         )
 
         for _row, _key in enumerate(("restricted", "standard")):
-            _instance = _read_instance(result.paths[_key], allow_incomplete=True)
+            _instance = _read_instance(result   .paths[_key], allow_incomplete=True)
+            _existing = set           (_instance.existing   )
 
-            for _axis, (_label, _field, _color) in zip(_axes[_row], _columns, strict=True):
-                _points = _centroids.loc[list(getattr(_instance, _field))]
+            _new_candidates = [
+                code
+                for code     in _instance.candidates
+                if  code not in _existing
+            ]
+
+            _columns = (
+                ("Demand"                             , _instance.origins  , "#0072B2"),
+                ("Existing providers"                 , _instance.existing , "#D55E00"),
+                ("Candidates without existing service", _new_candidates    , "#087f5b"),
+            )
+
+            for _axis, (_label, _codes, _color) in zip(_axes[_row], _columns, strict=True):
+                _points = _centroids.loc[list(_codes)]
 
                 _states.plot(
                     ax=_axis,

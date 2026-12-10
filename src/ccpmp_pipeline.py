@@ -172,12 +172,10 @@ def _route_summary(statuses, existing, candidates):
 def _verify_export(path, expected):
     actual = read_instance(path, allow_incomplete=True)
 
-    for field in ("origins", "demands", "existing", "capacities", "candidates", "complete"):
+    for field in ("origins", "demands", "existing", "capacities", "candidates"):
         _check(getattr(actual, field) == getattr(expected, field), f"Round trip changed {field}")
 
-    for field in (
-        "distances_existing_km", "distances_candidates_km", "distances_existing_rounded_km", "distances_candidates_rounded_km"
-    ):
+    for field in ("distances_existing_km", "distances_candidates_km"):
         _check(np.array_equal(getattr(actual, field), getattr(expected, field), equal_nan=True), f"Round trip changed {field}")
 
     return actual

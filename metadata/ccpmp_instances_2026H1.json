@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "instance_format": {
+    "identifier": "CCPMP",
+    "version": 1,
+    "counts_line": "Three integers in order: origins, existing providers, candidates.",
+    "distance_cell": "precise_km|integer_km"
+  },
+  "admission_period": {
+    "start": "2026-01-01",
+    "end": "2026-06-30"
+  },
+  "cnes_competence": "202606",
+  "cnes_rules": {
+    "standard": "Broad candidates with GESPRG6E=1 or GESPRG6M=1 (high-complexity inpatient care).",
+    "restricted": "Standard candidates meeting all observable ST/LT/SR criteria."
+  },
+  "model_assumptions": {
+    "origins": "Municipalities with demand > 0; demand is the demand column.",
+    "existing": "Municipalities with observed_supply > 0, kept in every scenario.",
+    "existing_capacity": "Observed production (observed_supply) stands in for capacity in the reference scenario.",
+    "candidates": "A municipality may be an existing provider and a candidate. Installing its station adds capacity",
+    "observed_flows": "Only used for data validation. Optimization may redistribute them.",
+    "external_parameters": "p (number of new stations) and Q (procedures per station per semester) are experiment inputs."
+  },
+  "distance": {
+    "unit": "km",
+    "rounding": "Nearest integer with ties to even (numpy.rint).",
+    "proxies": {
+      "1504752": "1506807",
+      "1304203": "1300029",
+      "1300300": "1301100",
+      "4220000": "4207007"
+    },
+    "specific_estimate": {
+      "origin_code": "1504752",
+      "destination_code": "1506807",
+      "distance_km": 33.3,
+      "travel_time_min": 30.0,
+      "mode": "car",
+      "accessed_on": "2026-10-22",
+      "source": "https://www.rome2rio.com/s/Moju%C3%AD-dos-Campos/Santar%C3%A9m"
+    }
+  },
+  "scenarios": {
+    "standard": {
+      "scenario": "standard",
+      "origins": 784,
+      "total_demand": 1734,
+      "existing": 158,
+      "total_existing_capacity": 1734,
+      "candidates": 670,
+      "overlap": 155,
+      "geographic_destinations": 673,
+      "routes_required": 527632,
+      "routes_available": 527632,
+      "routes_estimated": 1346,
+      "routes_missing": 0,
+      "coverage_pct": 100.0,
+      "complete": true,
+      "route_status_counts": {
+        "intramunicipal": 296,
+        "ok": 525990,
+        "proxy_imputed": 1345,
+        "specific_estimate": 1
+      },
+      "path": "data/ccpmp_standard_2026H1.txt",
+      "sha256": "7631a6c190d837d5b1f67b063e25ddabe2490aa0dad020afcd9174caafd72108"
+    },
+    "restricted": {
+      "scenario": "restricted",
+      "origins": 784,
+      "total_demand": 1734,
+      "existing": 158,
+      "total_existing_capacity": 1734,
+      "candidates": 299,
+      "overlap": 115,
+      "geographic_destinations": 342,
+      "routes_required": 268128,
+      "routes_available": 268128,
+      "routes_estimated": 684,
+      "routes_missing": 0,
+      "coverage_pct": 100.0,
+      "complete": true,
+      "route_status_counts": {
+        "intramunicipal": 207,
+        "ok": 267237,
+        "proxy_imputed": 683,
+        "specific_estimate": 1
+      },
+      "path": "data/ccpmp_restricted_2026H1.txt",
+      "sha256": "7ee03fa00e42092f565bcac7e87fdecd0fa9d3214d65611fa93729ecbed99c98"
+    }
+  }
+}

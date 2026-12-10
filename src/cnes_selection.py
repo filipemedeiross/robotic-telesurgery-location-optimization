@@ -289,7 +289,11 @@ COLUMN_DICTIONARY = {
     "has_surgical_center"                 : "CENTRCIR=1; seleção do restrito."                                            ,
     "operating_rooms"                     : "QTINST31: salas cirúrgicas; soma por município nas agregações."              ,
     "recovery_rooms"                      : "QTINST32: salas de recuperação, inteiro não negativo."                       ,
-    "adult_icu_beds"                      : "Soma QT_EXIST dos códigos LT 61,74,75,76; soma por município nas agregações.",
+
+    "adult_icu_beds" : (
+        f"Soma QT_EXIST dos códigos LT {','.join(sorted(ADULT_ICU_BED_CODES))}; soma por município nas agregações."
+    ),
+
     "is_legacy_hospital_type"             : "TP_UNID em 05,07; seleção do amplo, padrão e restrito."                      ,
     "has_surgical_beds"                   : "surgical_beds > 0; seleção do restrito."                                     ,
     "has_operating_room"                  : "operating_rooms > 0; seleção do restrito."                                   ,

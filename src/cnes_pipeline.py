@@ -20,11 +20,13 @@ from .cnes_acquisition import (
     validate_source_proof,
 )
 from .cnes_selection import (
-    COLUMN_DICTIONARY  ,
-    ELIGIBILITY_CHECKS ,
-    LEGACY_TYPE_LABELS ,
-    LIST_DEFINITIONS   ,
-    MUNICIPAL_SCENARIOS,
+    ADULT_ICU_BED_CODES  ,
+    COLUMN_DICTIONARY    ,
+    ELIGIBILITY_CHECKS   ,
+    LEGACY_TYPE_LABELS   ,
+    LIST_DEFINITIONS     ,
+    MUNICIPAL_SCENARIOS  ,
+    SUPPORT_SERVICE_CODES,
 
     Screen,
 
@@ -167,14 +169,12 @@ def build_metadata(
                 for label, column in ELIGIBILITY_CHECKS
             ],
 
-            "adult_icu_bed_codes" : [
-                "61", "74", "75", "76"
-            ],
+            "adult_icu_bed_codes" : sorted(ADULT_ICU_BED_CODES),
 
             "hospital_service_codes" : {
-                "121" : "Diagnóstico por imagem",
-                "145" : "Laboratório clínico"   ,
-                "128" : "Hemoterapia"           ,
+                SUPPORT_SERVICE_CODES["diagnostic_imaging" ] : "Diagnóstico por imagem",
+                SUPPORT_SERVICE_CODES["clinical_laboratory"] : "Laboratório clínico"   ,
+                SUPPORT_SERVICE_CODES["hemotherapy"        ] : "Hemoterapia"           ,
             },
             "hospital_service_link"  : "HOSP_NSUS=1 ou HOSP_SUS=1; registros apenas ambulatoriais não satisfazem o critério.",
 

@@ -79,7 +79,7 @@ def load_base(root: Path, timeout: float = 90) -> tuple[pd.DataFrame, dict]:
         if (
             manifest.get("schema_version"  ) == BASE_SCHEMA_VERSION   and
             manifest.get("competence"      ) == COMPETENCE            and
-            manifest.get("selection_sha256") == _selection_digest()   and
+            manifest.get("selection_sha256") == _selection_digest  () and
             manifest.get("base_sha256"     ) == sha256(paths["base"])
         ):
             validate_source_proof(manifest["files"])
@@ -157,7 +157,7 @@ def build_metadata(
                     scenario : LIST_DEFINITIONS[level]
                     for level, scenario in MUNICIPAL_SCENARIOS.items()
                 },
-                "rows" : "Uma linha por município e cenário com candidatos; combinações sem candidatos não são incluídas.",
+                "rows" : "Uma linha por município e cenário com candidatos; combinações sem candidatos não incluídas.",
             },
 
             "restricted_observable_checks" : [
@@ -189,7 +189,7 @@ def build_metadata(
         "column_dictionary" : {
             column : description
             for column, description in COLUMN_DICTIONARY.items()
-            if  column in published_columns
+            if  column              in published_columns
         },
 
         "legacy_establishment_type_labels" : {

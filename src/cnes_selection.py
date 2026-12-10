@@ -317,11 +317,9 @@ def normalize_code(series: pd.Series, width: int, name: str) -> pd.Series:
 
     result = (
         series
-        .astype ("string")
-        .str
-        .strip  ()
-        .str
-        .replace(r"\.0$", "", regex=True)
+            .astype ("string")
+        .str.strip  ()
+        .str.replace(r"\.0$", "", regex=True)
     )
 
     if not result.str.fullmatch(rf"[0-9]{{1,{width}}}", na=False).all():
@@ -417,6 +415,7 @@ def build_establishments(
     data["TP_UNID" ] = normalize_code(data["TP_UNID" ], 2, "ST.TP_UNID" )
 
     data = data.drop_duplicates()
+
     if not data["CNES"].is_unique:
         raise ValueError("Conflicting duplicate ST records for the same CNES")
 
@@ -536,10 +535,12 @@ def _validate_establishment_attributes(frame: pd.DataFrame, boolean_columns: tup
         *COUNT_COLUMNS  ,
         *boolean_columns,
     }
+
     if required - set(frame.columns):
         raise ValueError(f"Missing establishment columns: {sorted(required - set(frame.columns))}")
 
     forbidden = REMOVED_COLUMNS & set(frame.columns)
+
     if forbidden:
         raise ValueError(f"Removed columns cannot be exported: {sorted(forbidden)}")
 
@@ -584,6 +585,7 @@ def validate_establishments(frame: pd.DataFrame) -> None:
         raise ValueError("Missing municipality labels")
 
     labels = frame.groupby("ibge_municipality_code")[["municipality", "state"]].nunique()
+
     if labels.gt(1).any(axis=None):
         raise ValueError("Municipality code maps to conflicting labels")
 

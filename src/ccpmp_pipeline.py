@@ -13,7 +13,16 @@ from .cnes_acquisition import sha256
 from .utils            import staged_path
 from .ccpmp_routes     import extend_routes
 from .cnes_selection   import nonnegative_integers, read_candidate_municipalities_csv
-from .ccpmp_format     import DISTANCE_UNIT, FORMAT_VERSION, Instance, read_instance, write_instance
+from .ccpmp_format import (
+    DISTANCE_UNIT ,
+    FORMAT_VERSION,
+
+    Instance,
+
+    read_instance    ,
+    validate_instance,
+    _write_instance  ,
+)
 
 
 SCENARIOS = ("standard", "restricted")
@@ -381,7 +390,11 @@ def build_instances(root: Path, *, source_path: Path | None = None) -> BuildResu
         }
 
         for key, instance in instances.items():
-            write_instance(staged[key], instance, allow_incomplete=True)
+            validate_instance(instance, allow_incomplete=True)
+
+            with staged[key].open("w", encoding="ascii", newline="\n") as stream:
+                _write_instance(stream, instance)
+
             _verify_export(staged[key], instance)
 
         _check(

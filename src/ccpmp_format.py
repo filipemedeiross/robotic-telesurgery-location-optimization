@@ -119,26 +119,32 @@ def write_instance(path: Path | str, instance: Instance, *, allow_incomplete: bo
 
     with staged_path(path) as temporary:
         with temporary.open("w", encoding="ascii", newline="\n") as stream:
-            stream.write(
-                f"CCPMP {FORMAT_VERSION}\n"
-                f"{len(instance.origins)} {len(instance.existing)} {len(instance.candidates)}\n"
-                "ORIGINS\n"
-            )
-            stream.writelines(f"{code} {value}\n" for code, value in zip(instance.origins, instance.demands))
-
-            stream.write     ("EXISTING\n")
-            stream.writelines(f"{code} {value}\n" for code, value in zip(instance.existing, instance.capacities))
-
-            stream.write     ("CANDIDATES\n")
-            stream.writelines(f"{code}\n" for code in instance.candidates)
-
-            stream.write ("DISTANCES_EXISTING\n")
-            _write_matrix(stream, instance.origins, instance.distances_existing_km)
-
-            stream.write ("DISTANCES_CANDIDATES\n")
-            _write_matrix(stream, instance.origins, instance.distances_candidates_km)
+            _write_instance(stream, instance)
 
         temporary.replace(path)
+
+
+def _write_instance(stream: TextIO, instance: Instance) -> None:
+    """Serialize a validated instance to an open text stream"""
+
+    stream.write(
+        f"CCPMP {FORMAT_VERSION}\n"
+        f"{len(instance.origins)} {len(instance.existing)} {len(instance.candidates)}\n"
+        "ORIGINS\n"
+    )
+    stream.writelines(f"{code} {value}\n" for code, value in zip(instance.origins, instance.demands))
+
+    stream.write     ("EXISTING\n")
+    stream.writelines(f"{code} {value}\n" for code, value in zip(instance.existing, instance.capacities))
+
+    stream.write     ("CANDIDATES\n")
+    stream.writelines(f"{code}\n" for code in instance.candidates)
+
+    stream.write ("DISTANCES_EXISTING\n")
+    _write_matrix(stream, instance.origins, instance.distances_existing_km)
+
+    stream.write ("DISTANCES_CANDIDATES\n")
+    _write_matrix(stream, instance.origins, instance.distances_candidates_km)
 
 
 def _write_matrix(stream: TextIO, origins: tuple[str, ...], matrix: np.ndarray) -> None:

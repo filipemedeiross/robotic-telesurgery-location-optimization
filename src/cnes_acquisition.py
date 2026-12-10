@@ -32,7 +32,7 @@ MUNICIPALITIES_URL = "https://servicodados.ibge.gov.br/api/v1/localidades/munici
 
 def expected_files() -> dict[str, tuple[str, str]]:
     return {
-        f"{group}{state}2606.dbc" : (group, state)
+        f"{group}{state}{COMPETENCE[2:]}.dbc" : (group, state)
         for group in GROUP_COLUMNS
         for state in STATES
     }
@@ -154,22 +154,28 @@ def _connect(timeout: float) -> FTP:
 def _remote_sources(ftp: FTP) -> list[dict]:
     """Check availability of the complete fixed snapshot before downloading"""
 
-    sources = []
+    sources  = []
+    expected = expected_files()
 
     for group in GROUP_COLUMNS:
         directory = f"{FTP_DIRECTORY}/{group}"
 
         ftp.cwd(directory)
 
-        names   = {
+        names       = {
             name.upper() : name
             for name in ftp.nlst()
         }
+        group_files = {
+            filename : state
+            for filename, (file_group, state) in expected.items()
+            if  file_group == group
+        }
 
         missing = [
-            name
-            for name, (g, _) in expected_files().items()
-            if  g == group and name.upper() not in names
+            filename
+            for filename in group_files
+            if  filename.upper() not in names
         ]
 
         if missing:
@@ -177,8 +183,7 @@ def _remote_sources(ftp: FTP) -> list[dict]:
 
         ftp.voidcmd("TYPE I")
 
-        for state in STATES:
-            filename    = f"{group}{state}2606.dbc"
+        for filename, state in group_files.items():
             remote_name = names[filename.upper()]
 
             sources.append({

@@ -110,6 +110,94 @@ def _(mo, pd, result, scenarios):
     ])
 
 
+@app.cell
+def _(result, root, scenarios):
+    import os as _os
+
+    _os.environ.setdefault("MPLCONFIGDIR", str(root / ".cache" / "matplotlib"))
+    _os.environ.setdefault("MPLBACKEND"  , "Agg"                              )
+
+    import matplotlib.pyplot as _plt
+
+    from src.ccpmp_format  import read_instance          as _read_instance
+    from src.visualization import STYLE                  as _map_style
+    from src.visualization import load_geographic_meshes as _load_geographic_meshes
+
+
+    _boundaries, _states, _ = _load_geographic_meshes(root)
+
+    _centroids                 = _boundaries.geometry.centroid
+    _xmin, _ymin, _xmax, _ymax = _states    .total_bounds
+
+    _margin = 0.025 * max(_xmax - _xmin, _ymax - _ymin)
+
+    _columns = (
+        ("Demand"            , "origins"   , "#0072B2"),
+        ("Existing providers", "existing"  , "#D55E00"),
+        ("Candidates"        , "candidates", "#087f5b"),
+    )
+
+    with _plt.rc_context(_map_style):
+        instance_maps, _axes = _plt.subplots(
+            2,
+            3,
+
+            figsize=(13.5, 9.2),
+
+            sharex=True,
+            sharey=True,
+            layout="constrained",
+        )
+
+        for _row, _key in enumerate(("restricted", "standard")):
+            _instance = _read_instance(result.paths[_key], allow_incomplete=True)
+
+            for _axis, (_label, _field, _color) in zip(_axes[_row], _columns, strict=True):
+                _points = _centroids.loc[list(getattr(_instance, _field))]
+
+                _states.plot(
+                    ax=_axis,
+
+                    linewidth=0.45,
+                    facecolor="#F4F6F8",
+                    edgecolor="#B0B9C1",
+                )
+
+                _axis.scatter(
+                    _points.x,
+                    _points.y,
+
+                    s         =10 ,
+                    zorder    =3  ,
+                    alpha     =0.8,
+                    linewidths=0.2,
+                    color     =_color ,
+                    edgecolors="white",
+                )
+
+                _axis.set(
+                    title =f"{scenarios[_key]} · {_label}\n{len(_points):,} municipalities",
+                    aspect="equal",
+
+                    xlim=(_xmin - _margin, _xmax + _margin),
+                    ylim=(_ymin - _margin, _ymax + _margin),
+                )
+
+                _axis.set_axis_off()
+
+        _plt.close(instance_maps)
+    return (instance_maps,)
+
+
+@app.cell(hide_code=True)
+def _(instance_maps, mo):
+    mo.vstack([
+        mo.md("## GEOGRAPHIC DISTRIBUTION BY SCENARIO"),
+
+        instance_maps,
+    ])
+
+
 @app.cell(hide_code=True)
 def _(mo, pd, result, scenarios):
     _labels = {

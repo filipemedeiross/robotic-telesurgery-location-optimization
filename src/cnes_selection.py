@@ -837,6 +837,16 @@ def _product_quality_checks() -> pd.DataFrame:
     ])
 
 
+def _candidate_masks(base: pd.DataFrame) -> dict[str, pd.Series]:
+    broad = base["is_legacy_hospital_type"]
+
+    return {
+        "broad"      : broad,
+        "candidates" : broad & base["has_hospital_high_complexity"       ],
+        "restricted" :         base["passes_cnes_telesurgery_host_screen"],
+    }
+
+
 def validate_products(
     base          : pd.DataFrame,
     candidates    : dict[str, pd.DataFrame],
@@ -865,13 +875,7 @@ def _validate_product_relations(
 ) -> None:
     """Check product relations after all individual table contracts are validated"""
 
-    expected_masks = {
-        "broad"      : base["is_legacy_hospital_type"            ],
-        "candidates" : base["is_legacy_hospital_type"            ] & base["has_hospital_high_complexity"],
-        "restricted" : base["passes_cnes_telesurgery_host_screen"],
-    }
-
-    for level, mask in expected_masks.items():
+    for level, mask in _candidate_masks(base).items():
         actual, municipal = candidates[level], municipalities[level]
 
         expected = base.loc[mask].reset_index(drop=True)
@@ -897,15 +901,9 @@ def _validate_product_relations(
 def screen_candidates(base: pd.DataFrame) -> Screen:
     """Recompute all derived flags, candidate lists, municipal totals and funnel"""
 
-    base = _derived_flags(base).reset_index(drop=True)
-
-    validate_establishments(base)
-
-    masks = {
-        "broad"      : base["is_legacy_hospital_type"            ],
-        "candidates" : base["is_legacy_hospital_type"            ] & base["has_hospital_high_complexity"],
-        "restricted" : base["passes_cnes_telesurgery_host_screen"],
-    }
+    base  = _derived_flags  (base).reset_index(drop=True)
+    validate_establishments (base)
+    masks = _candidate_masks(base)
 
     candidates     = {level : base.loc[mask].reset_index(drop=True) for level, mask  in masks     .items()}
     municipalities = {level : _aggregate_municipalities (frame    ) for level, frame in candidates.items()}

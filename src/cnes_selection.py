@@ -816,6 +816,25 @@ def type_review(frame: pd.DataFrame) -> pd.DataFrame:
     ])
 
 
+def _product_quality_checks() -> pd.DataFrame:
+    """Report guarantees established by product construction or validation"""
+
+    return pd.DataFrame([
+        {
+            "check"  : "Base: consistent identifiers, counts, attributes and municipalities",
+            "passed" : True,
+        },
+
+        *(
+            {
+                "check"  : f"{level}: unique CNES identifiers, exact selection, nested subsets and reconciled municipal totals",
+                "passed" : True,
+            }
+            for level in LIST_DEFINITIONS
+        ),
+    ])
+
+
 def validate_products(
     base          : pd.DataFrame,
     candidates    : dict[str, pd.DataFrame],
@@ -832,14 +851,16 @@ def validate_products(
         validate_establishments(candidates    [level])
         validate_municipalities(municipalities[level])
 
-    return _validate_product_relations(base, candidates, municipalities)
+    _validate_product_relations(base, candidates, municipalities)
+
+    return _product_quality_checks()
 
 
 def _validate_product_relations(
     base          : pd.DataFrame,
     candidates    : dict[str, pd.DataFrame],
     municipalities: dict[str, pd.DataFrame],
-) -> pd.DataFrame:
+) -> None:
     """Check product relations after all individual table contracts are validated"""
 
     expected_masks = {
@@ -847,13 +868,6 @@ def _validate_product_relations(
         "candidates" : base["is_legacy_hospital_type"            ] & base["has_hospital_high_complexity"],
         "restricted" : base["passes_cnes_telesurgery_host_screen"],
     }
-
-    rows = [
-        {
-            "check"  : "Base: consistent identifiers, counts, attributes and municipalities",
-            "passed" : True,
-        }
-    ]
 
     for level, mask in expected_masks.items():
         actual, municipal = candidates[level], municipalities[level]
@@ -876,15 +890,6 @@ def _validate_product_relations(
 
         if int(municipal["candidate_establishments"].sum()) != len(actual):
             raise ValueError(f"Municipal counts do not reconcile: {level}")
-
-        rows.append(
-            {
-                "check"  : f"{level}: unique CNES identifiers, exact selection, nested subsets and reconciled municipal totals",
-                "passed" : True,
-            }
-        )
-
-    return pd.DataFrame(rows)
 
 
 def screen_candidates(base: pd.DataFrame) -> Screen:
@@ -935,7 +940,7 @@ def screen_candidates(base: pd.DataFrame) -> Screen:
         type_review (base  ),
         pd.DataFrame(funnel),
 
-        _validate_product_relations(base, candidates, municipalities),
+        _product_quality_checks(),
     )
 
 

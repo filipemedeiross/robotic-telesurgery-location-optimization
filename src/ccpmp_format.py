@@ -219,29 +219,15 @@ def _read_matrix(stream: TextIO, label: str, origins: tuple[str, ...], columns: 
 
 
 def read_instance(path: Path | str, *, allow_incomplete: bool = False) -> Instance:
-    """Read version 1 and validate the serialized integer distances"""
+    """Read compact version 1 and validate the serialized integer distances"""
 
     with Path(path).open(encoding="ascii") as stream:
         identifier, version = _read_fields(stream, "format identifier and version", 2)
 
-        if identifier != "CCPMP" or version not in {"1", str(FORMAT_VERSION)}:
-            raise ValueError("Expected CCPMP format version 1 or 2")
+        if identifier != "CCPMP" or version != str(FORMAT_VERSION):
+            raise ValueError(f"Expected CCPMP format version {FORMAT_VERSION}")
 
-        coverage = None
-        if version == "1":
-            _expect_line(stream, f"DISTANCE_UNIT {DISTANCE_UNIT}")
-
-            label, coverage = _read_fields(stream, "COVERAGE", 2)
-
-            if label != "COVERAGE" or coverage not in {"complete", "incomplete"}:
-                raise ValueError("Expected a complete or incomplete COVERAGE declaration")
-
-            label, *counts = _read_fields(stream, "COUNTS", 4)
-
-            if label != "COUNTS":
-                raise ValueError("Expected COUNTS declaration")
-        else:
-            counts = _read_fields(stream, "origin, existing and candidate counts", 3)
+        counts = _read_fields(stream, "origin, existing and candidate counts", 3)
 
         num_origins, num_existing, num_candidates = map(int, counts)
 
@@ -273,8 +259,5 @@ def read_instance(path: Path | str, *, allow_incomplete: bool = False) -> Instan
             raise ValueError("Unexpected content after DISTANCES_CANDIDATES")
 
     validate_instance(instance, allow_incomplete=allow_incomplete)
-
-    if coverage is not None and instance.complete != (coverage == "complete"):
-        raise ValueError("COVERAGE declaration does not agree with the distance matrices")
 
     return instance

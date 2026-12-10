@@ -36,7 +36,6 @@ from .cnes_selection import (
     read_establishments_csv             ,
     screen_candidates                   ,
 
-    validate_products          ,
     _validate_product_relations,
 )
 
@@ -219,26 +218,6 @@ def build_metadata(
             "report" : "reports/cnes_candidates.html",
         },
     }
-
-
-def publish_products(root: Path, screen: Screen, provenance: dict, metadata: dict) -> None:
-    """Validate external products and their staged CSV round trips before publishing"""
-
-    validate_products (
-        screen.all_establishments,
-        screen.candidates        ,
-        screen.municipalities    ,
-    )
-
-    _publish_products(
-        root      ,
-        screen    ,
-        provenance,
-        metadata  ,
-
-        establishments=consolidate_candidate_establishments(screen.candidates    ),
-        municipalities=consolidate_candidate_municipalities(screen.municipalities),
-    )
 
 
 def _publish_products(

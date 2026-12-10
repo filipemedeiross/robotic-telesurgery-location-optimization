@@ -828,27 +828,6 @@ def _candidate_masks(base: pd.DataFrame) -> dict[str, pd.Series]:
     }
 
 
-def validate_products(
-    base          : pd.DataFrame,
-    candidates    : dict[str, pd.DataFrame],
-    municipalities: dict[str, pd.DataFrame],
-) -> pd.DataFrame:
-    """Check exact screening membership, nested subsets and municipal totals"""
-
-    validate_establishments(base)
-
-    if set(candidates) != set(LIST_DEFINITIONS) or set(municipalities) != set(LIST_DEFINITIONS):
-        raise ValueError("Expected exactly broad, candidates and restricted products")
-
-    for level in LIST_DEFINITIONS:
-        validate_establishments(candidates    [level])
-        validate_municipalities(municipalities[level])
-
-    _validate_product_relations(base, candidates, municipalities)
-
-    return _product_quality_checks()
-
-
 def _validate_product_relations(
     base          : pd.DataFrame,
     candidates    : dict[str, pd.DataFrame],

@@ -21,8 +21,11 @@ def json_text(payload: dict) -> str:
 
 def write_json(payload: dict, destination: Path) -> None:
     with staged_path(destination) as temporary:
-        temporary.write_text(json_text(payload), encoding="utf-8")
-        temporary.replace   (destination)
+        temporary.write_text(
+            json_text(payload), encoding="utf-8",
+        )
+
+        temporary.replace(destination)
 
 
 @contextmanager

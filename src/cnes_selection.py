@@ -223,12 +223,26 @@ COUNT_COLUMNS = (
     "recovery_rooms" ,
     "adult_icu_beds" ,
 )
+
+MUNICIPAL_ID_COLUMNS    = (
+    "ibge_municipality_code",
+    "municipality"          ,
+    "state"                 ,
+)
 MUNICIPAL_COUNT_COLUMNS = (
     "candidate_establishments" ,
     "sus_linked_establishments",
     "operating_rooms"          ,
     "adult_icu_beds"           ,
 )
+MUNICIPAL_EXPORT_COLUMNS = (
+    *MUNICIPAL_ID_COLUMNS   ,
+
+    "scenario",
+
+    *MUNICIPAL_COUNT_COLUMNS,
+)
+
 BOOLEAN_COLUMNS = (
     "is_sus_linked"               ,
     "has_hospital_high_complexity",
@@ -421,13 +435,7 @@ def build_establishments(
 
     data = data.reset_index(drop=True)
 
-    reference = municipalities[
-        [
-            "ibge_municipality_code",
-            "municipality"          ,
-            "state"                 ,
-        ]
-    ].copy()
+    reference = municipalities[list(MUNICIPAL_ID_COLUMNS)].copy()
 
     reference["ibge_municipality_code"] = normalize_code(reference["ibge_municipality_code"], 7, "IBGE municipality")
     reference["CODUFMUN"              ] = reference               ["ibge_municipality_code"].str[:6]
@@ -524,6 +532,17 @@ def build_establishments(
     return result
 
 
+def _validate_count_columns(frame: pd.DataFrame, columns: tuple[str, ...]) -> None:
+    for column in columns:
+        values = frame[column]
+
+        if not pd.api.types.is_integer_dtype(values):
+            raise ValueError(f"Count column must use an integer dtype: {column}")
+
+        if values.isna().any() or values.lt(0).any():
+            raise ValueError(f"Invalid {column}: counts must be nonnegative integers")
+
+
 def _validate_establishment_attributes(frame: pd.DataFrame, boolean_columns: tuple[str, ...]) -> None:
     """Check attributes shared by the internal base and consolidated export"""
 
@@ -558,12 +577,7 @@ def _validate_establishment_attributes(frame: pd.DataFrame, boolean_columns: tup
         ):
             raise ValueError(f"Invalid textual identifier: {column}")
 
-    for column in COUNT_COLUMNS:
-        if not pd.api.types.is_integer_dtype(frame[column]):
-            raise ValueError(f"Count column must use an integer dtype: {column}")
-
-        if frame[column].isna().any() or frame[column].lt(0).any():
-            raise ValueError(f"Invalid {column}: counts must be nonnegative integers")
+    _validate_count_columns(frame, COUNT_COLUMNS)
 
     for column in boolean_columns:
         if frame[column].isna().any() or not pd.api.types.is_bool_dtype(frame[column]):
@@ -575,7 +589,7 @@ def validate_establishments(frame: pd.DataFrame) -> None:
 
     _validate_establishment_attributes(frame, BOOLEAN_COLUMNS)
 
-    if {"municipality", "state"} - set(frame.columns):
+    if set(MUNICIPAL_ID_COLUMNS) - set(frame.columns):
         raise ValueError("Missing establishment municipality or state")
 
     if not frame["state"].eq(frame["ibge_municipality_code"].str[:2].map(STATE_BY_PREFIX)).fillna(False).all():
@@ -648,11 +662,7 @@ def _aggregate_municipalities(candidates: pd.DataFrame) -> pd.DataFrame:
     """Aggregate candidates whose establishment contract has already been checked"""
 
     result = candidates.groupby(
-        [
-            "ibge_municipality_code",
-            "municipality"          ,
-            "state"                 ,
-        ],
+        list(MUNICIPAL_ID_COLUMNS),
 
         as_index=False,
     ).agg(
@@ -678,16 +688,9 @@ def _aggregate_municipalities(candidates: pd.DataFrame) -> pd.DataFrame:
 def validate_municipalities(frame: pd.DataFrame) -> None:
     """Enforce municipal aggregates for a single candidate scenario"""
 
-    required = {
-        "ibge_municipality_code",
-        "municipality"          ,
-        "state"                 ,
-
-        *MUNICIPAL_COUNT_COLUMNS,
-    }
-
-    if required - set(frame.columns):
-        raise ValueError(f"Missing municipal columns: {sorted(required - set(frame.columns))}")
+    missing = {*MUNICIPAL_ID_COLUMNS, *MUNICIPAL_COUNT_COLUMNS} - set(frame.columns)
+    if missing:
+        raise ValueError(f"Missing municipal columns: {sorted(missing)}")
 
     if REMOVED_COLUMNS & set(frame.columns):
         raise ValueError("Removed columns cannot be exported in municipal products")
@@ -703,12 +706,7 @@ def validate_municipalities(frame: pd.DataFrame) -> None:
     if frame["municipality"].isna().any() or frame["municipality"].astype("string").str.strip().eq("").any():
         raise ValueError("Missing municipality labels")
 
-    for column in MUNICIPAL_COUNT_COLUMNS:
-        if not pd.api.types.is_integer_dtype(frame[column]):
-            raise ValueError(f"Count column must use an integer dtype: {column}")
-
-        if frame[column].isna().any() or frame[column].lt(0).any():
-            raise ValueError(f"Invalid {column}: counts must be nonnegative integers")
+    _validate_count_columns(frame, MUNICIPAL_COUNT_COLUMNS)
 
     if frame["candidate_establishments"].eq(0).any():
         raise ValueError("Municipal products include only municipalities with candidates")
@@ -733,16 +731,7 @@ def consolidate_candidate_municipalities(municipalities: dict[str, pd.DataFrame]
         ],
 
         ignore_index=True,
-    )[
-        [
-            "ibge_municipality_code",
-            "municipality"          ,
-            "state"                 ,
-            "scenario"              ,
-
-            *MUNICIPAL_COUNT_COLUMNS,
-        ]
-    ]
+    )[list(MUNICIPAL_EXPORT_COLUMNS)]
 
     validate_candidate_municipalities(result)
 
@@ -752,17 +741,9 @@ def consolidate_candidate_municipalities(municipalities: dict[str, pd.DataFrame]
 def validate_candidate_municipalities(frame: pd.DataFrame) -> None:
     """Validate unique municipality/scenario pairs and their nested aggregate totals"""
 
-    required = {
-        "ibge_municipality_code",
-        "municipality"          ,
-        "state"                 ,
-        "scenario"              ,
-
-        *MUNICIPAL_COUNT_COLUMNS,
-    }
-
-    if required - set(frame.columns):
-        raise ValueError(f"Missing municipal columns: {sorted(required - set(frame.columns))}")
+    missing = set(MUNICIPAL_EXPORT_COLUMNS) - set(frame.columns)
+    if missing:
+        raise ValueError(f"Missing municipal columns: {sorted(missing)}")
 
     if not frame["scenario"].isin(MUNICIPAL_SCENARIOS.values()).all():
         raise ValueError("Municipal scenario must be broad, standard or restricted")

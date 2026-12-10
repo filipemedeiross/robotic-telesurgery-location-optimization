@@ -274,8 +274,9 @@ def _(mo, result, root):
 
         mo.md(
             "Each matrix follows the IBGE code order of its origin and destination sections. "
-            "The first line identifies format version 1. The second line contains the numbers "
-            "of origins, existing providers and candidates. Distances are in kilometres. "
+            "The first line identifies the format version. The second line contains the numbers "
+            "of origins, existing providers and candidates. The matrices store whole kilometres, "
+            "with NA for unavailable distances. "
             "The metadata records the model rules, distance unit, rounding, origin proxies, "
             "specific route estimate and scenario coverage."
         ),

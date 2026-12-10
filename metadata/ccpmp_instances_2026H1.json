@@ -2,9 +2,9 @@
   "schema_version": 1,
   "instance_format": {
     "identifier": "CCPMP",
-    "version": 1,
+    "version": 2,
     "counts_line": "Three integers in order: origins, existing providers, candidates.",
-    "distance_cell": "precise_km|integer_km"
+    "distance_cell": "integer_km"
   },
   "admission_period": {
     "start": "2026-01-01",
@@ -65,7 +65,7 @@
         "specific_estimate": 1
       },
       "path": "data/ccpmp_standard_2026H1.txt",
-      "sha256": "7631a6c190d837d5b1f67b063e25ddabe2490aa0dad020afcd9174caafd72108"
+      "sha256": "b73af7145d13ad7e6c1c82ef2ef478ce40992f8dd0fe82f4d1cf1be36982a570"
     },
     "restricted": {
       "scenario": "restricted",
@@ -89,7 +89,7 @@
         "specific_estimate": 1
       },
       "path": "data/ccpmp_restricted_2026H1.txt",
-      "sha256": "7ee03fa00e42092f565bcac7e87fdecd0fa9d3214d65611fa93729ecbed99c98"
+      "sha256": "2541ebfbac45e87d1eb6b757bb4e1df3f930fdb25b79e36cd25e22103e299d43"
     }
   }
 }

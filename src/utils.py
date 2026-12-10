@@ -1,8 +1,28 @@
-"""Temporary files for validated, atomic publication"""
+"""Shared hashing, JSON serialization and temporary files for atomic publication"""
+
+import json
+import hashlib
 
 from pathlib    import Path
 from contextlib import contextmanager
 from tempfile   import NamedTemporaryFile
+
+
+def sha256(path: Path) -> str:
+    with Path(path).open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def json_text(payload: dict) -> str:
+    """Serialize JSON with Unicode, two-space indentation and a final newline"""
+
+    return json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+
+
+def write_json(payload: dict, destination: Path) -> None:
+    with staged_path(destination) as temporary:
+        temporary.write_text(json_text(payload), encoding="utf-8")
+        temporary.replace   (destination)
 
 
 @contextmanager

@@ -18,7 +18,7 @@ from .utils import staged_path
 FORMAT_VERSION    = 1
 DISTANCE_UNIT     = "km"
 MISSING_DISTANCE  = "NA"
-DISTANCE_ROUNDING = "nearest integer kilometre, ties to even"
+DISTANCE_ROUNDING = "Nearest integer with ties to even (numpy.rint)."
 
 _IBGE_CODE = re.compile(r"[0-9]{7}")
 

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import hashlib
 
 import pandas as pd
 
@@ -16,7 +15,7 @@ from pathlib   import Path
 from pyreaddbc import dbc2dbf
 from tempfile  import TemporaryDirectory
 
-from .utils          import staged_path
+from .utils          import sha256, staged_path, write_json
 from .cnes_selection import (
     COMPETENCE,
     STATES    ,
@@ -29,27 +28,6 @@ from .cnes_selection import (
 FTP_HOST           = "ftp.datasus.gov.br"
 FTP_DIRECTORY      = "/dissemin/publicos/CNES/200508_/Dados"
 MUNICIPALITIES_URL = "https://servicodados.ibge.gov.br/api/v1/localidades/municipios?orderBy=id"
-
-
-def sha256(path: Path) -> str:
-    with Path(path).open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
-def write_json(payload: dict, destination: Path) -> None:
-    with staged_path(destination) as temporary:
-        temporary.write_text(
-            json.dumps(
-                payload,
-
-                ensure_ascii=False,
-                indent      =2    ,
-            ) + "\n",
-
-            encoding="utf-8",
-        )
-
-        temporary.replace(destination)
 
 
 def expected_files() -> dict[str, tuple[str, str]]:

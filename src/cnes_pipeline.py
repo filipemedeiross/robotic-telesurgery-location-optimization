@@ -10,14 +10,13 @@ from pathlib    import Path
 from contextlib import ExitStack
 from datetime   import datetime, timezone
 
-from .utils            import staged_path
+from .utils            import json_text, sha256, staged_path
 from .cnes_acquisition import (
     COMPETENCE,
     STATES    ,
 
     acquire_groups       ,
     load_municipalities  ,
-    sha256               ,
     validate_source_proof,
 )
 from .cnes_selection import (
@@ -305,16 +304,7 @@ def _publish_products(
         ):
             temporary = stack.enter_context(staged_path(destination))
 
-            temporary.write_text(
-                json.dumps(
-                    payload,
-
-                    ensure_ascii=False,
-                    indent      =2    ,
-                ) + "\n",
-
-                encoding="utf-8",
-            )
+            temporary.write_text(json_text(payload), encoding="utf-8")
 
             staged[destination] = temporary
 

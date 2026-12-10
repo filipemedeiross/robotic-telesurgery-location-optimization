@@ -9,13 +9,17 @@ from dataclasses import dataclass
 import numpy  as np
 import pandas as pd
 
-from .cnes_acquisition import sha256
-from .utils            import staged_path
-from .ccpmp_routes     import extend_routes
-from .cnes_selection   import nonnegative_integers, read_candidate_municipalities_csv
-from .ccpmp_format import (
-    DISTANCE_UNIT ,
-    FORMAT_VERSION,
+from .ccpmp_routes import extend_routes
+from .utils        import json_text   , sha256, staged_path
+
+from .cnes_selection import (
+    nonnegative_integers             ,
+    read_candidate_municipalities_csv,
+)
+from .ccpmp_format   import (
+    DISTANCE_ROUNDING,
+    DISTANCE_UNIT    ,
+    FORMAT_VERSION   ,
 
     Instance,
 
@@ -367,8 +371,8 @@ def build_instances(root: Path, *, source_path: Path | None = None) -> BuildResu
         },
 
         "distance": {
-            "unit"              : DISTANCE_UNIT                                    ,
-            "rounding"          : "Nearest integer with ties to even (numpy.rint).",
+            "unit"              : DISTANCE_UNIT    ,
+            "rounding"          : DISTANCE_ROUNDING,
             "proxies"           : routes.provenance["proxies"          ],
             "specific_estimate" : routes.provenance["specific_estimate"],
         },
@@ -410,16 +414,7 @@ def build_instances(root: Path, *, source_path: Path | None = None) -> BuildResu
 
         manifest = stack.enter_context(staged_path(metadata_path))
 
-        manifest.write_text(
-            json.dumps(
-                metadata,
-
-                indent      =2    ,
-                ensure_ascii=False,
-            ) + "\n",
-
-            encoding="utf-8",
-        )
+        manifest.write_text(json_text(metadata), encoding="utf-8")
 
         for key, temporary in staged.items():
             temporary.replace(paths[key])

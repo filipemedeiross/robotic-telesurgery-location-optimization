@@ -984,22 +984,6 @@ def read_candidate_establishments_csv(path: Path) -> pd.DataFrame:
     return frame
 
 
-def read_municipalities_csv(path: Path) -> pd.DataFrame:
-    """Read one scenario's municipal aggregate using textual identifiers"""
-
-    frame = pd.read_csv(path, dtype="string", keep_default_na=False)
-
-    for column in MUNICIPAL_COUNT_COLUMNS:
-        if column not in frame:
-            raise ValueError(f"Missing municipal count column: {column}")
-
-        frame[column] = nonnegative_integers(frame[column], column)
-
-    validate_municipalities(frame)
-
-    return frame
-
-
 def read_candidate_municipalities_csv(path: Path) -> pd.DataFrame:
     """Read the long municipal CSV with textual identifiers and integer counts"""
 

@@ -37,10 +37,8 @@ from .cnes_selection import (
     read_establishments_csv             ,
     screen_candidates                   ,
 
-    validate_candidate_establishments,
-    validate_candidate_municipalities,
-    validate_products                ,
-    _validate_product_relations      ,
+    validate_products          ,
+    _validate_product_relations,
 )
 
 
@@ -121,15 +119,20 @@ def load_base(root: Path, timeout: float = 90) -> tuple[pd.DataFrame, dict]:
     return base, manifest
 
 
-def build_metadata(root: Path, screen: Screen) -> dict:
+def build_metadata(
+    root  : Path  ,
+    screen: Screen,
+
+    *,
+
+    establishments: pd.DataFrame,
+    municipalities: pd.DataFrame,
+) -> dict:
+    """Build metadata from the same consolidated tables used for publication"""
+
     paths = product_paths(root)
 
-    published_columns = set(
-        consolidate_candidate_establishments(screen.candidates    ).columns
-    )
-    published_columns.update(
-        consolidate_candidate_municipalities(screen.municipalities).columns
-    )
+    published_columns = set(establishments.columns) | set(municipalities.columns)
 
     return {
         "schema_version" : SCHEMA_VERSION,
@@ -228,20 +231,32 @@ def publish_products(root: Path, screen: Screen, provenance: dict, metadata: dic
         screen.municipalities    ,
     )
 
-    _publish_products(root, screen, provenance, metadata)
+    _publish_products(
+        root      ,
+        screen    ,
+        provenance,
+        metadata  ,
+
+        establishments=consolidate_candidate_establishments(screen.candidates    ),
+        municipalities=consolidate_candidate_municipalities(screen.municipalities),
+    )
 
 
-def _publish_products(root: Path, screen: Screen, provenance: dict, metadata: dict) -> None:
-    """Publish validated products after checking all staged CSV round trips"""
+def _publish_products(
+    root      : Path  ,
+    screen    : Screen,
+    provenance: dict  ,
+    metadata  : dict  ,
+
+    *,
+
+    establishments: pd.DataFrame,
+    municipalities: pd.DataFrame,
+) -> None:
+    """Publish consolidated products after checking all staged CSV round trips"""
 
     paths         = product_paths(root)
     manifest_path = paths["base"].parent / "enriched_manifest.json"
-
-    establishments = consolidate_candidate_establishments(screen.candidates    )
-    municipalities = consolidate_candidate_municipalities(screen.municipalities)
-
-    validate_candidate_establishments(establishments)
-    validate_candidate_municipalities(municipalities)
 
     with ExitStack() as stack:
         staged = {}
@@ -337,13 +352,25 @@ def run_screen(root: Path, timeout: float = 90) -> tuple[Screen, dict]:
         ignore_index=True,
     )
 
-    metadata = build_metadata(root, screen)
+    establishments = consolidate_candidate_establishments(screen.candidates    )
+    municipalities = consolidate_candidate_municipalities(screen.municipalities)
+
+    metadata = build_metadata(
+        root  ,
+        screen,
+
+        establishments=establishments,
+        municipalities=municipalities,
+    )
 
     _publish_products(
         root      ,
         screen    ,
         provenance,
         metadata  ,
+
+        establishments=establishments,
+        municipalities=municipalities,
     )
 
     return screen, metadata

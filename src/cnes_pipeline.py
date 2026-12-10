@@ -68,7 +68,7 @@ def _selection_digest() -> str:
 
 
 def load_base(root: Path, timeout: float = 90) -> tuple[pd.DataFrame, dict]:
-    """Use enriched CSV only with matching schema, digest and 81-source proof"""
+    """Load or rebuild the enriched base with validated proof of all 81 sources"""
 
     paths = product_paths(root)
 
@@ -334,8 +334,6 @@ def run_screen(root: Path, timeout: float = 90) -> tuple[Screen, dict]:
     root = Path(root).resolve()
 
     base, provenance = load_base(root, timeout)
-
-    validate_source_proof(provenance["files"])
 
     screen = screen_candidates(base)
 

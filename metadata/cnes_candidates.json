@@ -6,7 +6,7 @@
     "official_type_domain": "ftp://ftp.datasus.gov.br/dissemin/publicos/CNES/200508_/Auxiliar/TAB_CNES.zip (TP_ESTAB.CNV)"
   },
   "source": "Cadastro Nacional de Estabelecimentos de Saúde (CNES/DATASUS), arquivos ST/LT/SR",
-  "created_at_utc": "2026-11-25T16:51:49.404766+00:00",
+  "created_at_utc": "2026-12-10T20:45:56.729999+00:00",
   "criteria": {
     "lists": {
       "broad": "Tipos legados CNES TP_UNID 05 e 07; sem exigência de infraestrutura.",
@@ -26,7 +26,7 @@
         "standard": "Conjunto amplo com GESPRG6E=1 ou GESPRG6M=1 (alta complexidade hospitalar).",
         "restricted": "Conjunto padrão que satisfaz todos os critérios observáveis ST/LT/SR."
       },
-      "rows": "Uma linha por município e cenário com candidatos; combinações sem candidatos não são incluídas."
+      "rows": "Uma linha por município e cenário com candidatos; combinações sem candidatos não incluídas."
     },
     "restricted_observable_checks": [
       {

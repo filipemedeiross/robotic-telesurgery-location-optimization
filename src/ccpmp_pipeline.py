@@ -188,8 +188,19 @@ def _verify_export(path, expected):
     for field in ("origins", "demands", "existing", "capacities", "candidates"):
         _check(getattr(actual, field) == getattr(expected, field), f"Round trip changed {field}")
 
-    for field in ("distances_existing_km", "distances_candidates_km"):
-        _check(np.array_equal(getattr(actual, field), getattr(expected, field), equal_nan=True), f"Round trip changed {field}")
+    for field, rounded in (
+        ("distances_existing_km"  , expected.distances_existing_rounded_km  ),
+        ("distances_candidates_km", expected.distances_candidates_rounded_km),
+    ):
+        expected_distances = np.ma.filled(rounded.astype(np.float64), np.nan)
+
+        _check(
+            np.array_equal(
+                getattr(actual, field), expected_distances, equal_nan=True,
+            ),
+
+            f"Round trip changed {field}",
+        )
 
     return actual
 
@@ -332,7 +343,7 @@ def build_instances(root: Path, *, source_path: Path | None = None) -> BuildResu
             "Identical origins, demands, providers and capacities; nested candidate sets"             ,
             "Aligned matrix axes and unchanged shared distances, including observed OD distances"     ,
             "Every available distance is finite and nonnegative; missing pairs have explicit statuses",
-            "Round-trip validation preserves both distance representations and all instance data"     ,
+            "Round-trip validation preserves rounded distances and all other instance data"           ,
         )
     ]
 
@@ -351,7 +362,7 @@ def build_instances(root: Path, *, source_path: Path | None = None) -> BuildResu
             "identifier"    : "CCPMP"       ,
             "version"       : FORMAT_VERSION,
             "counts_line"   : "Three integers in order: origins, existing providers, candidates.",
-            "distance_cell" : "precise_km|integer_km"                                            ,
+            "distance_cell" : "integer_km"                                                       ,
         },
 
         "admission_period" : PERIOD            ,

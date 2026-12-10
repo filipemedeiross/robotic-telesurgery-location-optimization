@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-import math
 
 from pathlib     import Path
 from typing      import TextIO
@@ -15,7 +14,7 @@ import numpy as np
 from .utils import staged_path
 
 
-FORMAT_VERSION    = 1
+FORMAT_VERSION    = 2
 DISTANCE_UNIT     = "km"
 MISSING_DISTANCE  = "NA"
 DISTANCE_ROUNDING = "Nearest integer with ties to even (numpy.rint)."
@@ -150,19 +149,15 @@ def _write_instance(stream: TextIO, instance: Instance) -> None:
 def _write_matrix(stream: TextIO, origins: tuple[str, ...], matrix: np.ndarray) -> None:
     rounded = _round_distances(matrix)
 
-    for code, exact_row, rounded_row in zip(origins, matrix, rounded):
-        cells = [code]
+    for code, row in zip(origins, rounded):
+        cells = [
+            MISSING_DISTANCE
+            if       distance is np.ma.masked
+            else str(distance)
+            for      distance in row
+        ]
 
-        for exact, integer in zip(exact_row, rounded_row):
-            distance = float(exact)
-
-            cells.append(
-                MISSING_DISTANCE
-                if   math.isnan(distance)
-                else f"{distance!r}|{integer}"
-            )
-
-        stream.write(" ".join(cells) + "\n")
+        stream.write(" ".join([code, *cells]) + "\n")
 
 
 def _read_fields(stream: TextIO, label: str, count: int) -> list[str]:
@@ -210,10 +205,13 @@ def _read_matrix(stream: TextIO, label: str, origins: tuple[str, ...], columns: 
                 continue
 
             try:
-                exact, integer = cell.split("|")
+                if not cell.isdecimal():
+                    raise ValueError
 
-                distance = float(exact)
-                if distance < 0 or int(integer) != round(distance):
+                integer  = int  (cell   )
+                distance = float(integer)
+
+                if integer >= 2**63 or distance != integer:
                     raise ValueError
 
             except (ValueError, OverflowError) as error:
@@ -225,7 +223,7 @@ def _read_matrix(stream: TextIO, label: str, origins: tuple[str, ...], columns: 
 
 
 def read_instance(path: Path | str, *, allow_incomplete: bool = False) -> Instance:
-    """Read compact version 1 and validate the serialized integer distances"""
+    """Read a version 2 instance with integer distances"""
 
     with Path(path).open(encoding="ascii") as stream:
         identifier, version = _read_fields(stream, "format identifier and version", 2)

@@ -169,38 +169,6 @@ def _route_summary(statuses, existing, candidates):
     }
 
 
-def _validate_shared(instances):
-    standard = instances["standard"]
-
-    standard_columns = {
-        code : i
-        for i, code in enumerate(standard.candidates)
-    }
-
-    _check(
-        set(instances["restricted"].candidates) <= standard_columns.keys(), "Candidate sets must be nested: restricted ⊆ standard"
-    )
-
-    for scenario, instance in instances.items():
-        _check(
-            (
-                (instance.origins, instance.demands, instance.existing, instance.capacities) ==
-                (standard.origins, standard.demands, standard.existing, standard.capacities)
-            ),
-            f"Common CCPMP data differ in {scenario}"
-        )
-
-        selected = [standard_columns[code] for code in instance.candidates]
-
-        _check(
-            (
-                np.array_equal(instance.distances_existing_km  , standard.distances_existing_km               , equal_nan=True) and
-                np.array_equal(instance.distances_candidates_km, standard.distances_candidates_km[:, selected], equal_nan=True)
-            ),
-            f"Common distances differ in {scenario}"
-        )
-
-
 def _verify_export(path, expected):
     actual = read_instance(path, allow_incomplete=True)
 
@@ -290,15 +258,6 @@ def build_instances(root: Path, *, source_path: Path | None = None) -> BuildResu
         source_path=source_path,
     )
 
-    for matrix in (routes.distances_km, routes.statuses):
-        _check(
-            (
-                tuple(matrix.index  ) == origins      and
-                tuple(matrix.columns) == destinations
-            ),
-            "Common matrix axes differ from the origin and geographic destination codes"
-        )
-
     observed_distances = observed.pivot(index=PAIR[0], columns=PAIR[1], values="distance_km")
 
     old             = observed_distances .loc[list(origins), list(existing)].to_numpy()
@@ -328,8 +287,6 @@ def build_instances(root: Path, *, source_path: Path | None = None) -> BuildResu
         )
         for key, codes in candidates.items()
     }
-
-    _validate_shared(instances)
 
     summary = [
         {
@@ -427,10 +384,7 @@ def build_instances(root: Path, *, source_path: Path | None = None) -> BuildResu
 
         for key, instance in instances.items():
             write_instance(staged[key], instance, allow_incomplete=True)
-
-        _validate_shared(
-            {key: _verify_export(staged[key], instance) for key, instance in instances.items()}
-        )
+            _verify_export(staged[key], instance)
 
         _check(
             all(

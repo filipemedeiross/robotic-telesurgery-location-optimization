@@ -6,6 +6,7 @@ dependencies = [
     "dbfread>=2.0.7",
     "duckdb>=1.5.6",
     "geopandas>=1.2.0",
+    "highspy>=1.16.1",
     "marimo>=0.25.2",
     "matplotlib>=3.11.2",
     "pandas>=3.1.1",

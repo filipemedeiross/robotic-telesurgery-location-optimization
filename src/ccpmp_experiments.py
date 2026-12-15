@@ -367,7 +367,7 @@ def run_experiments(
         if (name, p, q) in done:
             continue
 
-        print(f"Solving {name}, p={p}, Q={q or 'N/A'}", end="...   ", flush=True)
+        print(f"Solving {name}, p={p}, Q={q or 'N/A'}", flush=True)
 
         rows = _tables(
             study    ,

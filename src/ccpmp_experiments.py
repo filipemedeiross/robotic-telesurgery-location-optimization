@@ -1,7 +1,6 @@
-"""Run the 2026H1 pilot or resume the complete CCpMP grid with --full"""
+"""Load the 2026H1 CCpMP study and compute experiment results"""
 
 import json
-import argparse
 
 from pathlib     import Path
 from dataclasses import dataclass
@@ -423,14 +422,3 @@ def run_experiments(
 
             flush=True,
         )
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-
-    parser.add_argument("--full"  , action="store_true",                           help="Run all station counts instead of just p=[0-1]")
-    parser.add_argument("--output", type  =Path        , default=ROOT / "results", help="Directory for new or resumed results"          )
-
-    args = parser.parse_args()
-
-    run_experiments(args.output, full=args.full)

@@ -1,4 +1,4 @@
-"""Run the 2026H1 CCpMP pilot or resume the complete grid with --full"""
+"""Run the 2026H1 CCpMP pilot or the complete grid (--full), replacing previous results"""
 
 import sys
 import argparse

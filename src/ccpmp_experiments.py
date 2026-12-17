@@ -309,19 +309,6 @@ def _tables(study, name, p, q, summary, observed):
     )
 
 
-def _read_csv(path):
-    return pd.read_csv(
-        path,
-
-        float_precision="round_trip",
-        dtype          ={
-            "station_capacity"  : "Int64",
-            "municipality_code" : str,
-            "origin_code"       : str,
-            "destination_code"  : str,
-    })
-
-
 def read_exact(metrics_dir: Path) -> pd.DataFrame:
     """Read the saved scenarios, including an incomplete experiment grid"""
 
@@ -331,7 +318,17 @@ def read_exact(metrics_dir: Path) -> pd.DataFrame:
         path = metrics_dir / f"ccpmp_exact_{name}.csv"
 
         if path.exists():
-            parts.append(_read_csv(path))
+            part = pd.read_csv(
+                path,
+
+                float_precision="round_trip",
+                dtype          ={
+                    "station_capacity" : "Int64",
+                },
+            )
+
+            if not part.empty:
+                parts.append(part)
 
     if not parts:
         return pd.DataFrame()
@@ -378,38 +375,6 @@ def _save_tables(output, metrics_dir, tables, names):
         _write_csv(metrics_dir / f"ccpmp_exact_{name}.csv", part)
 
 
-def _read_legacy(paths, limit):
-    summary, locations, flows = map(_read_csv, paths)
-
-    if not (
-        summary.existing_capacity_slack_pct.eq(0    ).all() and
-        summary.interstate_limit           .eq(limit).all()
-    ):
-        raise ValueError("Saved runs disagree with the fixed experiment parameters")
-
-    if not summary.instance.isin(INSTANCE_NAMES).all():
-        raise ValueError("Unknown instance in saved runs")
-
-    summary = summary.drop(columns=[
-        "existing_capacity_slack_pct",
-        "interstate_limit"           ,
-        "station_utilization_pct"    ,
-        "total_seconds"              ,
-    ])
-
-    flows["facility_type"] = flows.facility_type.map(
-        {
-            label : code
-            for code, label in FACILITY_TYPES.items()
-        }
-    )
-
-    if flows.facility_type.isna().any():
-        raise ValueError("Unknown facility type in saved flows")
-
-    return [summary, locations, flows]
-
-
 def run_experiments(
     output: Path = ROOT / "results",
 
@@ -440,80 +405,11 @@ def run_experiments(
         base / "metadata" / "ccpmp_experiments.json",
     )
 
-    legacy_paths = [
-        output / f"ccpmp_{kind}.csv"
-        for kind in (
-            "exact"    ,
-            "locations",
-            "flows"    ,
-        )
+    tables = [
+        pd.DataFrame(),
+        pd.DataFrame(),
+        pd.DataFrame(),
     ]
-
-    migrating = (
-             legacy_paths[0]                        .exists() and
-        not (metrics_dir / "ccpmp_exact_shared.csv").exists()
-    )
-
-    done = set()
-
-    if migrating:
-        tables  = _read_legacy(legacy_paths, study.interstate_limit)
-    else:
-        summary =  read_exact (metrics_dir )
-
-        if summary.empty:
-            tables = [summary, pd.DataFrame(), pd.DataFrame()]
-        else:
-            tables = [
-                summary,
-
-                _read_csv(metrics_dir / "ccpmp_locations.csv"),
-
-                pd.concat(
-                    [
-                        _read_csv(
-                            output / f"ccpmp_flows_{name}.csv"
-                        )
-                        for name in summary.instance.unique()
-                    ],
-
-                    ignore_index=True
-                ),
-            ]
-
-    if not tables[0].empty:
-        summary = tables[0]
-
-        if summary.loc[summary.p == 0, "status"].item() != "optimal":
-            raise ValueError("The shared reference must be optimal")
-
-        check_optima(summary)
-
-        done = set(
-            summary[KEY]
-            .fillna    ({"station_capacity" : 0})
-            .itertuples(index=False  , name=None)
-        )
-
-        for i in (1, 2):
-            tables[i] = tables[i].merge(
-                summary[KEY],
-
-                on      =KEY          ,
-                validate="many_to_one",
-            )
-
-        if migrating:
-            names = [
-                name
-                for name in reversed(INSTANCE_NAMES)
-                if  name in summary.instance.values
-            ]
-
-            _save_tables(output, metrics_dir, tables, names)
-
-            for path in legacy_paths:
-                path.unlink()
 
     grid = [("shared", 0, 0)] + [
         (name, p, q)
@@ -523,9 +419,6 @@ def run_experiments(
     ]
 
     for name, p, q in grid:
-        if (name, p, q) in done:
-            continue
-
         print(f"Solving {name}, p={p}, Q={q or 'N/A'}", flush=True)
 
         rows = _tables(
@@ -558,7 +451,8 @@ def run_experiments(
             output     ,
             metrics_dir,
             tables     ,
-            [name]     ,
+
+            INSTANCE_NAMES if p == 0 else (name,),
         )
 
         print(

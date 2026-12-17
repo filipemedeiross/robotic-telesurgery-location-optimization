@@ -1,0 +1,11 @@
+{
+  "facility_type": {
+    "e": "existing",
+    "s": "station"
+  },
+  "description": "Flows to an existing provider (e) and to a newly installed station (s) use separate capacities.",
+  "fixed_parameters": {
+    "existing_capacity_slack_pct": 0,
+    "interstate_limit": 17
+  }
+}

@@ -18,8 +18,19 @@ from src.ccpmp_experiments import run_experiments
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
 
-    parser.add_argument("--full"  , action="store_true",                             help="Run all station counts (pilot uses p=[0-1])")
-    parser.add_argument("--output", type  =Path        , default=P_ROOT / "results", help="Directory for new or resumed results"       )
+    parser.add_argument(
+        "--full",
+
+        action="store_true"                                 ,
+        help  ="Run all station counts (pilot uses p=[0-1])",
+    )
+    parser.add_argument(
+        "--output",
+
+        type   =Path              ,
+        default=P_ROOT / "results",
+        help   ="Flow directory (default: results/). Custom directories also contain metrics/ and metadata/.",
+    )
 
     args = parser.parse_args()
 

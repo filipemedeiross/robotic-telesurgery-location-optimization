@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import numpy  as np
 import pandas as pd
 
-from .utils import staged_path
+from .utils import staged_path, write_json
 
 from .ccpmp_pipeline import INPUTS    , PAIR
 from .ccpmp_format   import Instance  , read_instance
@@ -17,6 +17,24 @@ from .cnes_selection import nonnegative_integers  , read_candidate_municipalitie
 
 
 P_VALUES = (0, 1, 2, 3, 4, 5, 10, 15)
+
+INSTANCE_NAMES = (
+    "shared"    ,
+    "standard"  ,
+    "restricted",
+)
+FACILITY_TYPES = {
+    "e" : "existing",
+    "s" : "station" ,
+}
+EXACT_DECIMALS = (
+    "mean_distance_km"         ,
+    "reduction_vs_observed_pct",
+    "reduction_vs_p0_pct"      ,
+    "mip_gap"                  ,
+    "model_build_seconds"      ,
+    "solve_seconds"            ,
+)
 
 KEY = [
     "instance"        ,
@@ -141,8 +159,8 @@ def positive_flows(
     tables = []
 
     for kind, codes, matrix, distances in (
-        ("existing", data.existing  , allocation.existing, data.distances_existing_km  ),
-        ("station" , data.candidates, allocation.stations, data.distances_candidates_km),
+        ("e", data.existing  , allocation.existing, data.distances_existing_km  ),
+        ("s", data.candidates, allocation.stations, data.distances_candidates_km),
     ):
         i, j = matrix.nonzero()
 
@@ -268,24 +286,18 @@ def _tables(study, name, p, q, summary, observed):
     new = int(locations.allocated_procedures.sum())
 
     row = {
-        **key,
-
-        "existing_capacity_slack_pct" : 0                     ,
-        "interstate_limit"            : study.interstate_limit,
-
+        **key           ,
         **metrics(flows),
 
         "reduction_vs_observed_pct"      : 100 * (observed - value) / observed,
         "reduction_vs_p0_pct"            : 100 * (baseline - value) / baseline,
         "marginal_distance_reduction_km" : marginal,
         "procedures_at_new_stations"     : new     ,
-        "station_utilization_pct"        : 100 * new / (p * q) if p else np.nan,
 
         "best_bound"          : result.best_bound         ,
         "mip_gap"             : result.mip_gap            ,
         "model_build_seconds" : result.model_build_seconds,
         "solve_seconds"       : result.solve_seconds      ,
-        "total_seconds"       : result.total_seconds      ,
         "status"              : result.status             ,
     }
 
@@ -295,6 +307,107 @@ def _tables(study, name, p, q, summary, observed):
         locations.assign(**key),
         flows    .assign(**key),
     )
+
+
+def _read_csv(path):
+    return pd.read_csv(
+        path,
+
+        float_precision="round_trip",
+        dtype          ={
+            "station_capacity"  : "Int64",
+            "municipality_code" : str,
+            "origin_code"       : str,
+            "destination_code"  : str,
+    })
+
+
+def read_exact(metrics_dir: Path) -> pd.DataFrame:
+    """Read the saved scenarios, including an incomplete experiment grid"""
+
+    parts = []
+
+    for name in INSTANCE_NAMES:
+        path = metrics_dir / f"ccpmp_exact_{name}.csv"
+
+        if path.exists():
+            parts.append(_read_csv(path))
+
+    if not parts:
+        return pd.DataFrame()
+
+    return pd.concat(parts, ignore_index=True).sort_values(
+        [
+            "p"               ,
+            "instance"        ,
+            "station_capacity",
+        ],
+
+        ignore_index=True,
+    )
+
+
+def _write_csv(path, table):
+    columns = KEY + [c for c in table if c not in KEY]
+
+    with staged_path(path) as temp:
+        table.to_csv(
+            temp,
+
+            index  =False  ,
+            columns=columns,
+        )
+
+        temp.replace(path)
+
+
+def _save_tables(output, metrics_dir, tables, names):
+    summary, locations, flows = tables
+
+    for name in names:
+        _write_csv(output / f"ccpmp_flows_{name}.csv", flows[flows.instance == name])
+
+    _write_csv(metrics_dir / "ccpmp_locations.csv", locations)
+
+    for name in names:
+        part = summary[summary.instance == name].copy()
+
+        for column in EXACT_DECIMALS:
+            part[column] = part[column].map("{:.3f}".format, na_action="ignore")
+
+        _write_csv(metrics_dir / f"ccpmp_exact_{name}.csv", part)
+
+
+def _read_legacy(paths, limit):
+    summary, locations, flows = map(_read_csv, paths)
+
+    if not (
+        summary.existing_capacity_slack_pct.eq(0    ).all() and
+        summary.interstate_limit           .eq(limit).all()
+    ):
+        raise ValueError("Saved runs disagree with the fixed experiment parameters")
+
+    if not summary.instance.isin(INSTANCE_NAMES).all():
+        raise ValueError("Unknown instance in saved runs")
+
+    summary = summary.drop(columns=[
+        "existing_capacity_slack_pct",
+        "interstate_limit"           ,
+        "station_utilization_pct"    ,
+        "total_seconds"              ,
+    ])
+
+    flows["facility_type"] = flows.facility_type.map(
+        {
+            label : code
+            for code, label in FACILITY_TYPES.items()
+        }
+    )
+
+    if flows.facility_type.isna().any():
+        raise ValueError("Unknown facility type in saved flows")
+
+    return [summary, locations, flows]
 
 
 def run_experiments(
@@ -307,36 +420,70 @@ def run_experiments(
     study    = load_study      ()
     observed = observed_metrics(study)["objective_value"]
 
-    paths  = [
-        output / f"ccpmp_{name}.csv"
-        for name in (
+    output = Path(output).resolve()
+
+    base        = ROOT if output == ROOT / "results" else output
+    metrics_dir =                   base / "metrics"
+
+    write_json(
+        {
+            "facility_type" : FACILITY_TYPES,
+
+            "description" : "Flows to an existing provider (e) and to a newly installed station (s) use separate capacities.",
+
+            "fixed_parameters" : {
+                "existing_capacity_slack_pct" : 0                     ,
+                "interstate_limit"            : study.interstate_limit,
+            },
+        },
+
+        base / "metadata" / "ccpmp_experiments.json",
+    )
+
+    legacy_paths = [
+        output / f"ccpmp_{kind}.csv"
+        for kind in (
             "exact"    ,
             "locations",
             "flows"    ,
         )
     ]
 
-    tables = [
-        pd.DataFrame()
-        for _ in paths
-    ]
+    migrating = (
+             legacy_paths[0]                        .exists() and
+        not (metrics_dir / "ccpmp_exact_shared.csv").exists()
+    )
 
     done = set()
 
-    if paths[0].exists():
-        types = {
-            "station_capacity"  : "Int64",
-            "municipality_code" : str,
-            "origin_code"       : str,
-            "destination_code"  : str,
-        }
+    if migrating:
+        tables  = _read_legacy(legacy_paths, study.interstate_limit)
+    else:
+        summary =  read_exact (metrics_dir )
 
-        tables  = [
-            pd.read_csv(path, dtype=types)
-            for path in paths
-        ]
+        if summary.empty:
+            tables = [summary, pd.DataFrame(), pd.DataFrame()]
+        else:
+            tables = [
+                summary,
 
+                _read_csv(metrics_dir / "ccpmp_locations.csv"),
+
+                pd.concat(
+                    [
+                        _read_csv(
+                            output / f"ccpmp_flows_{name}.csv"
+                        )
+                        for name in summary.instance.unique()
+                    ],
+
+                    ignore_index=True
+                ),
+            ]
+
+    if not tables[0].empty:
         summary = tables[0]
+
         if summary.loc[summary.p == 0, "status"].item() != "optimal":
             raise ValueError("The shared reference must be optimal")
 
@@ -355,6 +502,18 @@ def run_experiments(
                 on      =KEY          ,
                 validate="many_to_one",
             )
+
+        if migrating:
+            names = [
+                name
+                for name in reversed(INSTANCE_NAMES)
+                if  name in summary.instance.values
+            ]
+
+            _save_tables(output, metrics_dir, tables, names)
+
+            for path in legacy_paths:
+                path.unlink()
 
     grid = [("shared", 0, 0)] + [
         (name, p, q)
@@ -395,20 +554,12 @@ def run_experiments(
 
         check_optima(tables[0])
 
-        for path, table in zip(paths[::-1], tables[::-1]):
-            with staged_path(path) as temp:
-                table.to_csv(
-                    temp,
-
-                    index  =False,
-                    columns=KEY + [
-                        c
-                        for c     in table
-                        if  c not in KEY
-                    ],
-                )
-
-                temp.replace(path)
+        _save_tables(
+            output     ,
+            metrics_dir,
+            tables     ,
+            [name]     ,
+        )
 
         print(
             rows[0][
@@ -416,7 +567,7 @@ def run_experiments(
                     "status"         ,
                     "objective_value",
                     "mip_gap"        ,
-                    "total_seconds"  ,
+                    "solve_seconds"  ,
                 ]
             ].to_string(index=False),
 

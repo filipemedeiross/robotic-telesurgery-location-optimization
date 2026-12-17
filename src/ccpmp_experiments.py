@@ -321,14 +321,17 @@ def read_exact(metrics_dir: Path) -> pd.DataFrame:
             part = pd.read_csv(
                 path,
 
-                float_precision="round_trip",
-                dtype          ={
+                usecols        =lambda c: c != "instance"  ,
+                float_precision=               "round_trip",
+
+                dtype={
                     "station_capacity" : "Int64",
                 },
             )
 
             if not part.empty:
-                parts.append(part)
+                part .insert(0, "instance", name)
+                parts.append(               part)
 
     if not parts:
         return pd.DataFrame()
@@ -345,7 +348,10 @@ def read_exact(metrics_dir: Path) -> pd.DataFrame:
 
 
 def _write_csv(path, table):
-    columns = KEY + [c for c in table if c not in KEY]
+    columns = (
+        [c for c in KEY   if c     in table] +
+        [c for c in table if c not in KEY  ]
+    )
 
     with staged_path(path) as temp:
         table.to_csv(
@@ -362,12 +368,18 @@ def _save_tables(output, metrics_dir, tables, names):
     summary, locations, flows = tables
 
     for name in names:
-        _write_csv(output / f"ccpmp_flows_{name}.csv", flows[flows.instance == name])
+        part = flows[
+            flows.instance == name
+        ].drop(
+            columns="instance"
+        )
+
+        _write_csv(output / f"ccpmp_flows_{name}.csv", part)
 
     _write_csv(metrics_dir / "ccpmp_locations.csv", locations)
 
     for name in names:
-        part = summary[summary.instance == name].copy()
+        part = summary[summary.instance == name].drop(columns="instance")
 
         for column in EXACT_DECIMALS:
             part[column] = part[column].map("{:.3f}".format, na_action="ignore")

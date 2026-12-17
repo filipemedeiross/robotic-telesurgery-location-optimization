@@ -1,0 +1,2 @@
+p,station_capacity,objective_value,mean_distance_km,interstate_procedures,p95_distance_km,max_distance_km,reduction_vs_observed_pct,reduction_vs_p0_pct,marginal_distance_reduction_km,procedures_at_new_stations,best_bound,mip_gap,model_build_seconds,solve_seconds,status
+0,,98877,57.022,17,257,1735,5.201,0.000,,0,98877,0.000,0.005,0.031,optimal
